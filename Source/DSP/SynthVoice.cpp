@@ -7,19 +7,24 @@ bool SynthVoice::canPlaySound (juce::SynthesiserSound* sound)
 
 void SynthVoice::prepare (double sampleRate)
 {
-    oscA.setSampleRate (sampleRate);
-    oscB.setSampleRate (sampleRate);
+    for (int i = 0; i < maxUnison; ++i)
+    {
+        oscA[i].setSampleRate (sampleRate);
+        oscB[i].setSampleRate (sampleRate);
+    }
 
     adsr.setSampleRate (sampleRate);
     adsr.setParameters ({ 0.005f, 0.2f, 0.7f, 0.3f });
 
-    juce::dsp::ProcessSpec spec { sampleRate, 512, 1 };   // 1 channel: each voice is mono
+    juce::dsp::ProcessSpec spec { sampleRate, 512, 2 };   // 2 channels: left and right
     filter.prepare (spec);
     filter.setType (juce::dsp::StateVariableTPTFilterType::lowpass);
     filter.setCutoffFrequency (8000.0f);
 
     cutoffSmoothed.reset (sampleRate, 0.02);               // 20 ms glide
     cutoffSmoothed.setCurrentAndTargetValue (8000.0f);
+
+    setUnisonParameters (unison);                          // computes the pan gains
 }
 
 void SynthVoice::setEnvelopeParameters (const juce::ADSR::Parameters& params)
@@ -41,10 +46,35 @@ void SynthVoice::setOscillatorParameters (const OscSettings& a, const OscSetting
     settingsA = a;
     settingsB = b;
 
-    oscA.setWaveform (a.waveform);
-    oscB.setWaveform (b.waveform);
+    for (int i = 0; i < maxUnison; ++i)
+    {
+        oscA[i].setWaveform (a.waveform);
+        oscB[i].setWaveform (b.waveform);
+    }
 
     updateFrequencies();   // so octave/fine changes are heard on held notes too
+}
+
+void SynthVoice::setUnisonParameters (const UnisonSettings& newUnison)
+{
+    unison = newUnison;
+    unison.voices = juce::jlimit (1, maxUnison, unison.voices);
+
+    const int n = unison.voices;
+
+    for (int i = 0; i < n; ++i)
+    {
+        // Position of this copy across the stack: -1 (leftmost) ... +1 (rightmost)
+        const float position = n > 1 ? (2.0f * (float) i / (float) (n - 1)) - 1.0f : 0.0f;
+
+        // Equal-power pan, scaled so a centered copy has gain 1.0 (same level as before unison existed)
+        const float pan = position * unison.spread;                 // -1..+1
+        const float angle = (pan + 1.0f) * juce::MathConstants<float>::pi * 0.25f;
+        panLeft[i]  = std::sqrt (2.0f) * std::cos (angle);
+        panRight[i] = std::sqrt (2.0f) * std::sin (angle);
+    }
+
+    updateFrequencies();
 }
 
 void SynthVoice::updateFrequencies()
@@ -52,14 +82,22 @@ void SynthVoice::updateFrequencies()
     if (noteHz <= 0.0)
         return;
 
-    // Octave shifts double/halve the pitch; 100 cents = one semitone, 1200 cents = one octave
-    auto shifted = [this] (const OscSettings& s)
-    {
-        return noteHz * std::pow (2.0, (double) s.octave + (double) s.fineCents / 1200.0);
-    };
+    const int n = unison.voices;
 
-    oscA.setFrequency (shifted (settingsA));
-    oscB.setFrequency (shifted (settingsB));
+    for (int i = 0; i < n; ++i)
+    {
+        const float position = n > 1 ? (2.0f * (float) i / (float) (n - 1)) - 1.0f : 0.0f;
+        const double unisonCents = (double) position * (double) unison.detuneCents;
+
+        // Octave shifts double/halve the pitch; 1200 cents = one octave
+        auto shifted = [&] (const OscSettings& s)
+        {
+            return noteHz * std::pow (2.0, (double) s.octave + ((double) s.fineCents + unisonCents) / 1200.0);
+        };
+
+        oscA[i].setFrequency (shifted (settingsA));
+        oscB[i].setFrequency (shifted (settingsB));
+    }
 }
 
 void SynthVoice::startNote (int midiNoteNumber, float velocity,
@@ -69,8 +107,13 @@ void SynthVoice::startNote (int midiNoteNumber, float velocity,
     level = velocity;
 
     updateFrequencies();
-    oscA.reset();
-    oscB.reset();
+
+    // First copy starts at phase 0; the rest start at random phases so they don't sum into one spike
+    for (int i = 0; i < maxUnison; ++i)
+    {
+        oscA[i].setPhase (i == 0 ? 0.0 : random.nextDouble());
+        oscB[i].setPhase (i == 0 ? 0.0 : random.nextDouble());
+    }
 
     // Start the filter fresh at the current cutoff (no leftover ringing or glide)
     cutoffSmoothed.setCurrentAndTargetValue (cutoffSmoothed.getTargetValue());
@@ -100,11 +143,14 @@ void SynthVoice::renderNextBlock (juce::AudioBuffer<float>& outputBuffer,
         return;
 
     const int numChannels = outputBuffer.getNumChannels();
+    const int n = unison.voices;
 
-    // If both oscillators are at full level, scale down so the mix doesn't get louder
     const float levelA = settingsA.level;
     const float levelB = settingsB.level;
-    const float mixScale = 1.0f / juce::jmax (1.0f, levelA + levelB);
+
+    // Keep loudness roughly constant: scale down when both oscillators are up,
+    // and when more unison copies are stacked
+    const float mixScale = (1.0f / juce::jmax (1.0f, levelA + levelB)) / std::sqrt ((float) n);
 
     for (int i = 0; i < numSamples; ++i)
     {
@@ -113,12 +159,24 @@ void SynthVoice::renderNextBlock (juce::AudioBuffer<float>& outputBuffer,
 
         const float env = adsr.getNextSample();
 
-        const float mixed = (oscA.getNextSample() * levelA + oscB.getNextSample() * levelB) * mixScale;
-        const float filtered = filter.processSample (0, mixed);
-        const float sample = filtered * level * env * 0.25f;   // 0.25 leaves headroom for chords
+        // Sum all unison copies of both oscillators into left and right
+        float left = 0.0f, right = 0.0f;
 
-        for (int ch = 0; ch < numChannels; ++ch)
-            outputBuffer.addSample (ch, startSample + i, sample);
+        for (int u = 0; u < n; ++u)
+        {
+            const float s = oscA[u].getNextSample() * levelA + oscB[u].getNextSample() * levelB;
+            left  += s * panLeft[u];
+            right += s * panRight[u];
+        }
+
+        left  = filter.processSample (0, left  * mixScale);
+        right = filter.processSample (1, right * mixScale);
+
+        const float gain = level * env * 0.25f;   // 0.25 leaves headroom for chords
+
+        outputBuffer.addSample (0, startSample + i, left * gain);
+        if (numChannels > 1)
+            outputBuffer.addSample (1, startSample + i, right * gain);
 
         if (! adsr.isActive())
         {

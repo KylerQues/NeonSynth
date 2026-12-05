@@ -22,6 +22,8 @@ public:
 
     void reset() { phase = 0.0; }
 
+    void setPhase (double newPhase) { phase = newPhase - std::floor (newPhase); }
+
     float getNextSample()
     {
         float out = 0.0f;

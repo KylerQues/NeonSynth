@@ -40,6 +40,19 @@ inline juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout
     addOscillator (ParamIDs::osc1Wave, ParamIDs::osc1Octave, ParamIDs::osc1Fine, ParamIDs::osc1Level, "OSC A", 1.0f);
     addOscillator (ParamIDs::osc2Wave, ParamIDs::osc2Octave, ParamIDs::osc2Fine, ParamIDs::osc2Level, "OSC B", 0.0f);
 
+    // Unison: stack several detuned copies of each oscillator (1 = off)
+    layout.add (std::make_unique<AudioParameterInt> (
+        ParameterID { ParamIDs::unisonVoices, 1 }, "Unison Voices", 1, 7, 1));
+
+    layout.add (std::make_unique<AudioParameterFloat> (
+        ParameterID { ParamIDs::unisonDetune, 1 }, "Unison Detune",
+        NormalisableRange<float> (0.0f, 100.0f, 0.1f, 0.6f), 15.0f,
+        AudioParameterFloatAttributes().withLabel ("ct")));
+
+    layout.add (std::make_unique<AudioParameterFloat> (
+        ParameterID { ParamIDs::unisonSpread, 1 }, "Unison Spread",
+        NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.5f));
+
     // Filter: cutoff is skewed so the low end (where most musical sweeps happen) gets more room
     layout.add (std::make_unique<AudioParameterFloat> (
         ParameterID { ParamIDs::filterCutoff, 1 }, "Cutoff",

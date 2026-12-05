@@ -48,6 +48,10 @@ private:
 
     OscParamPointers osc1Params, osc2Params;
 
+    std::atomic<float>* unisonVoicesParam = nullptr;
+    std::atomic<float>* unisonDetuneParam = nullptr;
+    std::atomic<float>* unisonSpreadParam = nullptr;
+
     std::atomic<float>* cutoffParam    = nullptr;
     std::atomic<float>* resonanceParam = nullptr;
     std::atomic<float>* attackParam  = nullptr;

@@ -35,6 +35,8 @@ private:
 
     void layoutOscillatorRow (juce::Rectangle<int> row, juce::Label& title,
                               Selector& wave, Knob& octave, Knob& fine, Knob& level);
+    void layoutKnobRow (juce::Rectangle<int> row, juce::Label* title,
+                        std::initializer_list<Knob*> knobs);
 
     NeonSynthAudioProcessor& audioProcessor;
 
@@ -42,6 +44,9 @@ private:
     Selector oscAWave, oscBWave;
     Knob oscAOctave, oscAFine, oscALevel;
     Knob oscBOctave, oscBFine, oscBLevel;
+
+    juce::Label unisonTitle, envTitle;
+    Knob unisonVoicesKnob, unisonDetuneKnob, unisonSpreadKnob;
 
     Knob cutoffKnob, resonanceKnob;
     Knob attackKnob, decayKnob, sustainKnob, releaseKnob, gainKnob;

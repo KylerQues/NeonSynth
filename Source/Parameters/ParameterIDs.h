@@ -14,6 +14,10 @@ namespace ParamIDs
     inline constexpr const char* osc2Fine   = "osc2_fine";
     inline constexpr const char* osc2Level  = "osc2_level";
 
+    inline constexpr const char* unisonVoices = "unison_voices";
+    inline constexpr const char* unisonDetune = "unison_detune";
+    inline constexpr const char* unisonSpread = "unison_spread";
+
     inline constexpr const char* filterCutoff    = "filter_cutoff";
     inline constexpr const char* filterResonance = "filter_resonance";
 

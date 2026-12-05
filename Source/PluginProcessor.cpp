@@ -40,6 +40,10 @@ NeonSynthAudioProcessor::NeonSynthAudioProcessor()
     osc2Params = getOscPointers (apvts, ParamIDs::osc2Wave, ParamIDs::osc2Octave,
                                  ParamIDs::osc2Fine, ParamIDs::osc2Level);
 
+    unisonVoicesParam = apvts.getRawParameterValue (ParamIDs::unisonVoices);
+    unisonDetuneParam = apvts.getRawParameterValue (ParamIDs::unisonDetune);
+    unisonSpreadParam = apvts.getRawParameterValue (ParamIDs::unisonSpread);
+
     cutoffParam    = apvts.getRawParameterValue (ParamIDs::filterCutoff);
     resonanceParam = apvts.getRawParameterValue (ParamIDs::filterResonance);
     attackParam  = apvts.getRawParameterValue (ParamIDs::attack);
@@ -92,12 +96,18 @@ void NeonSynthAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
     const OscSettings oscA = readOsc (osc1Params);
     const OscSettings oscB = readOsc (osc2Params);
 
+    UnisonSettings unison;
+    unison.voices      = (int) unisonVoicesParam->load();
+    unison.detuneCents = unisonDetuneParam->load();
+    unison.spread      = unisonSpreadParam->load();
+
     // ...and push them into every voice
     for (int i = 0; i < synth.getNumVoices(); ++i)
     {
         if (auto* voice = dynamic_cast<SynthVoice*> (synth.getVoice (i)))
         {
             voice->setOscillatorParameters (oscA, oscB);
+            voice->setUnisonParameters (unison);
             voice->setEnvelopeParameters (env);
             voice->setFilterParameters (cutoff, resonance);
         }
