@@ -19,7 +19,8 @@ juce_add_plugin(NeonSynth
 
 target_sources(NeonSynth PRIVATE
     Source/PluginProcessor.cpp
-    Source/PluginEditor.cpp)
+    Source/PluginEditor.cpp
+    Source/DSP/SynthVoice.cpp)
 
 target_compile_definitions(NeonSynth PUBLIC
     JUCE_WEB_BROWSER=0

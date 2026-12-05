@@ -31,5 +31,8 @@ public:
     void setStateInformation (const void* data, int sizeInBytes) override;
 
 private:
+    static constexpr int numVoices = 8;
+    juce::Synthesiser synth;
+
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (NeonSynthAudioProcessor)
 };
