@@ -1,8 +1,9 @@
 #pragma once
 #include <juce_audio_basics/juce_audio_basics.h>
+#include <juce_dsp/juce_dsp.h>
 #include "SynthSound.h"
 
-// One playing note: a naive saw oscillator shaped by an ADSR envelope.
+// One playing note: naive saw oscillator -> low-pass filter -> ADSR envelope.
 class SynthVoice : public juce::SynthesiserVoice
 {
 public:
@@ -18,14 +19,17 @@ public:
     void renderNextBlock (juce::AudioBuffer<float>& outputBuffer,
                           int startSample, int numSamples) override;
 
-    // Called from prepareToPlay so the envelope knows the sample rate
+    // Called from prepareToPlay so envelope and filter know the sample rate
     void prepare (double sampleRate);
 
     // Called every audio block with the current knob values
     void setEnvelopeParameters (const juce::ADSR::Parameters& params);
+    void setFilterParameters (float cutoffHz, float resonance01);
 
 private:
     juce::ADSR adsr;
+    juce::dsp::StateVariableTPTFilter<float> filter;
+    juce::SmoothedValue<float> cutoffSmoothed { 8000.0f };   // avoids zipper noise on sweeps
 
     double phase = 0.0;       // 0..1 position within one saw cycle
     double phaseDelta = 0.0;  // how much phase advances per sample

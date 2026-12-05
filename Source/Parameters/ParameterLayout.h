@@ -12,6 +12,16 @@ inline juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout
 
     juce::AudioProcessorValueTreeState::ParameterLayout layout;
 
+    // Filter: cutoff is skewed so the low end (where most musical sweeps happen) gets more room
+    layout.add (std::make_unique<AudioParameterFloat> (
+        ParameterID { ParamIDs::filterCutoff, 1 }, "Cutoff",
+        NormalisableRange<float> (20.0f, 20000.0f, 0.01f, 0.3f), 8000.0f,
+        AudioParameterFloatAttributes().withLabel ("Hz")));
+
+    layout.add (std::make_unique<AudioParameterFloat> (
+        ParameterID { ParamIDs::filterResonance, 1 }, "Resonance",
+        NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.1f));
+
     // Time ranges use a skew (last number) so the small values get more knob travel.
     layout.add (std::make_unique<AudioParameterFloat> (
         ParameterID { ParamIDs::attack, 1 }, "Attack",

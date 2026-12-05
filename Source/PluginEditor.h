@@ -24,6 +24,7 @@ private:
 
     NeonSynthAudioProcessor& audioProcessor;
 
+    Knob cutoffKnob, resonanceKnob;
     Knob attackKnob, decayKnob, sustainKnob, releaseKnob, gainKnob;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (NeonSynthAudioProcessorEditor)

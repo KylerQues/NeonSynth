@@ -38,6 +38,8 @@ private:
     juce::Synthesiser synth;
 
     // Cached pointers to parameter values, safe to read on the audio thread
+    std::atomic<float>* cutoffParam    = nullptr;
+    std::atomic<float>* resonanceParam = nullptr;
     std::atomic<float>* attackParam  = nullptr;
     std::atomic<float>* decayParam   = nullptr;
     std::atomic<float>* sustainParam = nullptr;

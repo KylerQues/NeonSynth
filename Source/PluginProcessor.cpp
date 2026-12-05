@@ -10,6 +10,8 @@ NeonSynthAudioProcessor::NeonSynthAudioProcessor()
                           .withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
       apvts (*this, nullptr, "PARAMS", createParameterLayout())
 {
+    cutoffParam    = apvts.getRawParameterValue (ParamIDs::filterCutoff);
+    resonanceParam = apvts.getRawParameterValue (ParamIDs::filterResonance);
     attackParam  = apvts.getRawParameterValue (ParamIDs::attack);
     decayParam   = apvts.getRawParameterValue (ParamIDs::decay);
     sustainParam = apvts.getRawParameterValue (ParamIDs::sustain);
@@ -54,9 +56,17 @@ void NeonSynthAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
                                        sustainParam->load(),
                                        releaseParam->load() };
 
+    const float cutoff    = cutoffParam->load();
+    const float resonance = resonanceParam->load();
+
     for (int i = 0; i < synth.getNumVoices(); ++i)
+    {
         if (auto* voice = dynamic_cast<SynthVoice*> (synth.getVoice (i)))
+        {
             voice->setEnvelopeParameters (env);
+            voice->setFilterParameters (cutoff, resonance);
+        }
+    }
 
     buffer.clear();
     synth.renderNextBlock (buffer, midi, 0, buffer.getNumSamples());

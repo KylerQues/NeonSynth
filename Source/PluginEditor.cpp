@@ -9,6 +9,8 @@ namespace
 NeonSynthAudioProcessorEditor::NeonSynthAudioProcessorEditor (NeonSynthAudioProcessor& p)
     : AudioProcessorEditor (&p), audioProcessor (p)
 {
+    setupKnob (cutoffKnob,    "CUTOFF", ParamIDs::filterCutoff);
+    setupKnob (resonanceKnob, "RESO",   ParamIDs::filterResonance);
     setupKnob (attackKnob,  "ATTACK",  ParamIDs::attack);
     setupKnob (decayKnob,   "DECAY",   ParamIDs::decay);
     setupKnob (sustainKnob, "SUSTAIN", ParamIDs::sustain);
@@ -63,9 +65,9 @@ void NeonSynthAudioProcessorEditor::paint (juce::Graphics& g)
 void NeonSynthAudioProcessorEditor::resized()
 {
     auto area = getLocalBounds().withTrimmedTop (140).reduced (30);
-    const int colWidth = area.getWidth() / 5;
+    const int colWidth = area.getWidth() / 7;
 
-    Knob* knobs[] = { &attackKnob, &decayKnob, &sustainKnob, &releaseKnob, &gainKnob };
+    Knob* knobs[] = { &cutoffKnob, &resonanceKnob, &attackKnob, &decayKnob, &sustainKnob, &releaseKnob, &gainKnob };
 
     for (auto* k : knobs)
     {
