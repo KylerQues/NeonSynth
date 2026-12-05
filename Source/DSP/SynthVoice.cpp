@@ -8,8 +8,12 @@ bool SynthVoice::canPlaySound (juce::SynthesiserSound* sound)
 void SynthVoice::prepare (double sampleRate)
 {
     adsr.setSampleRate (sampleRate);
-    // Short fixed attack/release just to avoid clicks. Step 3 makes these controllable.
-    adsr.setParameters ({ 0.005f, 0.0f, 1.0f, 0.08f });
+    adsr.setParameters ({ 0.005f, 0.2f, 0.7f, 0.3f });
+}
+
+void SynthVoice::setEnvelopeParameters (const juce::ADSR::Parameters& params)
+{
+    adsr.setParameters (params);
 }
 
 void SynthVoice::startNote (int midiNoteNumber, float velocity,

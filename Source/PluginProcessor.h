@@ -30,9 +30,21 @@ public:
     void getStateInformation (juce::MemoryBlock& destData) override;
     void setStateInformation (const void* data, int sizeInBytes) override;
 
+    // All knobs live here. The editor and (later) the AI both talk to this.
+    juce::AudioProcessorValueTreeState apvts;
+
 private:
     static constexpr int numVoices = 8;
     juce::Synthesiser synth;
+
+    // Cached pointers to parameter values, safe to read on the audio thread
+    std::atomic<float>* attackParam  = nullptr;
+    std::atomic<float>* decayParam   = nullptr;
+    std::atomic<float>* sustainParam = nullptr;
+    std::atomic<float>* releaseParam = nullptr;
+    std::atomic<float>* gainParam    = nullptr;
+
+    float lastGain = 0.7f;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (NeonSynthAudioProcessor)
 };

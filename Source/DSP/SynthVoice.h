@@ -2,7 +2,7 @@
 #include <juce_audio_basics/juce_audio_basics.h>
 #include "SynthSound.h"
 
-// One playing note: a naive saw oscillator shaped by a (fixed, for now) envelope.
+// One playing note: a naive saw oscillator shaped by an ADSR envelope.
 class SynthVoice : public juce::SynthesiserVoice
 {
 public:
@@ -20,6 +20,9 @@ public:
 
     // Called from prepareToPlay so the envelope knows the sample rate
     void prepare (double sampleRate);
+
+    // Called every audio block with the current knob values
+    void setEnvelopeParameters (const juce::ADSR::Parameters& params);
 
 private:
     juce::ADSR adsr;
