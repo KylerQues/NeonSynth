@@ -1,5 +1,12 @@
 #include "SynthVoice.h"
 
+namespace
+{
+    // How far (in octaves) the modulation can move the cutoff at full amount/depth
+    constexpr float envOctaves = 7.0f;
+    constexpr float lfoOctaves = 4.0f;
+}
+
 bool SynthVoice::canPlaySound (juce::SynthesiserSound* sound)
 {
     return dynamic_cast<SynthSound*> (sound) != nullptr;
@@ -13,8 +20,13 @@ void SynthVoice::prepare (double sampleRate)
         oscB[i].setSampleRate (sampleRate);
     }
 
+    lfo.setSampleRate (sampleRate);
+
     adsr.setSampleRate (sampleRate);
     adsr.setParameters ({ 0.005f, 0.2f, 0.7f, 0.3f });
+
+    filterAdsr.setSampleRate (sampleRate);
+    filterAdsr.setParameters ({ 0.005f, 0.3f, 0.3f, 0.3f });
 
     juce::dsp::ProcessSpec spec { sampleRate, 512, 2 };   // 2 channels: left and right
     filter.prepare (spec);
@@ -32,10 +44,22 @@ void SynthVoice::setEnvelopeParameters (const juce::ADSR::Parameters& params)
     adsr.setParameters (params);
 }
 
+void SynthVoice::setFilterEnvelope (const juce::ADSR::Parameters& params, float amount)
+{
+    filterAdsr.setParameters (params);
+    filterEnvAmount = amount;
+}
+
+void SynthVoice::setLfo (int waveform, float rateHz, float depth01)
+{
+    lfo.setWaveform (waveform);
+    lfo.setFrequency (rateHz);
+    lfoDepth = depth01;
+}
+
 void SynthVoice::setFilterParameters (float cutoffHz, float resonance01)
 {
-    const float maxCutoff = 0.45f * (float) getSampleRate();   // stay safely below Nyquist
-    cutoffSmoothed.setTargetValue (juce::jlimit (20.0f, maxCutoff, cutoffHz));
+    cutoffSmoothed.setTargetValue (juce::jlimit (20.0f, 20000.0f, cutoffHz));
 
     // Map 0..1 to a Q of about 0.7 (no peak) up to 14 (strong, ringing peak)
     filter.setResonance (0.707f * std::pow (20.0f, resonance01));
@@ -115,23 +139,28 @@ void SynthVoice::startNote (int midiNoteNumber, float velocity,
         oscB[i].setPhase (i == 0 ? 0.0 : random.nextDouble());
     }
 
+    lfo.reset();   // the LFO restarts on every note, so wobbles line up with your rhythm
+
     // Start the filter fresh at the current cutoff (no leftover ringing or glide)
     cutoffSmoothed.setCurrentAndTargetValue (cutoffSmoothed.getTargetValue());
     filter.setCutoffFrequency (cutoffSmoothed.getTargetValue());
     filter.reset();
 
     adsr.noteOn();
+    filterAdsr.noteOn();
 }
 
 void SynthVoice::stopNote (float, bool allowTailOff)
 {
     if (allowTailOff)
     {
-        adsr.noteOff();   // fade out; renderNextBlock frees the voice when it finishes
+        adsr.noteOff();         // fade out; renderNextBlock frees the voice when it finishes
+        filterAdsr.noteOff();
     }
     else
     {
         adsr.reset();
+        filterAdsr.reset();
         clearCurrentNote();
     }
 }
@@ -152,11 +181,21 @@ void SynthVoice::renderNextBlock (juce::AudioBuffer<float>& outputBuffer,
     // and when more unison copies are stacked
     const float mixScale = (1.0f / juce::jmax (1.0f, levelA + levelB)) / std::sqrt ((float) n);
 
+    const float maxCutoff = 0.45f * (float) getSampleRate();   // stay safely below Nyquist
+
     for (int i = 0; i < numSamples; ++i)
     {
-        if (cutoffSmoothed.isSmoothing())
-            filter.setCutoffFrequency (cutoffSmoothed.getNextValue());
+        // --- Filter cutoff: knob value, moved by the filter envelope and the LFO ---
+        const float baseCutoff = cutoffSmoothed.getNextValue();
+        const float filterEnv  = filterAdsr.getNextSample();
+        const float lfoValue   = lfo.getNextSample();
 
+        const float octaves = filterEnvAmount * envOctaves * filterEnv
+                            + lfoDepth * lfoOctaves * lfoValue;
+
+        filter.setCutoffFrequency (juce::jlimit (20.0f, maxCutoff, baseCutoff * std::exp2 (octaves)));
+
+        // --- Oscillators ---
         const float env = adsr.getNextSample();
 
         // Sum all unison copies of both oscillators into left and right

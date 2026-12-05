@@ -11,33 +11,51 @@ NeonSynthAudioProcessorEditor::NeonSynthAudioProcessorEditor (NeonSynthAudioProc
 {
     const juce::StringArray waves { "Saw", "Square", "Triangle", "Sine" };
 
+    // Row 1: OSC A
     setupSectionLabel (oscATitle, "OSC A");
     setupSelector (oscAWave, "WAVE", ParamIDs::osc1Wave, waves);
     setupKnob (oscAOctave, "OCTAVE", ParamIDs::osc1Octave);
     setupKnob (oscAFine,   "FINE",   ParamIDs::osc1Fine);
     setupKnob (oscALevel,  "LEVEL",  ParamIDs::osc1Level);
 
+    // Row 2: OSC B
     setupSectionLabel (oscBTitle, "OSC B");
     setupSelector (oscBWave, "WAVE", ParamIDs::osc2Wave, waves);
     setupKnob (oscBOctave, "OCTAVE", ParamIDs::osc2Octave);
     setupKnob (oscBFine,   "FINE",   ParamIDs::osc2Fine);
     setupKnob (oscBLevel,  "LEVEL",  ParamIDs::osc2Level);
 
+    // Row 3: unison + filter
     setupSectionLabel (unisonTitle, "UNISON");
     setupKnob (unisonVoicesKnob, "VOICES", ParamIDs::unisonVoices);
     setupKnob (unisonDetuneKnob, "DETUNE", ParamIDs::unisonDetune);
     setupKnob (unisonSpreadKnob, "SPREAD", ParamIDs::unisonSpread);
+    setupKnob (cutoffKnob,       "CUTOFF", ParamIDs::filterCutoff);
+    setupKnob (resonanceKnob,    "RESO",   ParamIDs::filterResonance);
 
-    setupSectionLabel (envTitle, "ENV");
-    setupKnob (cutoffKnob,    "CUTOFF", ParamIDs::filterCutoff);
-    setupKnob (resonanceKnob, "RESO",   ParamIDs::filterResonance);
+    // Row 4: amp envelope + gain
+    setupSectionLabel (ampTitle, "AMP ENV");
     setupKnob (attackKnob,  "ATTACK",  ParamIDs::attack);
     setupKnob (decayKnob,   "DECAY",   ParamIDs::decay);
     setupKnob (sustainKnob, "SUSTAIN", ParamIDs::sustain);
     setupKnob (releaseKnob, "RELEASE", ParamIDs::release);
     setupKnob (gainKnob,    "GAIN",    ParamIDs::gain);
 
-    setSize (900, 740);
+    // Row 5: filter envelope
+    setupSectionLabel (filterEnvTitle, "FLT ENV");
+    setupKnob (fenvAttackKnob,  "ATTACK",  ParamIDs::fenvAttack);
+    setupKnob (fenvDecayKnob,   "DECAY",   ParamIDs::fenvDecay);
+    setupKnob (fenvSustainKnob, "SUSTAIN", ParamIDs::fenvSustain);
+    setupKnob (fenvReleaseKnob, "RELEASE", ParamIDs::fenvRelease);
+    setupKnob (fenvAmountKnob,  "AMOUNT",  ParamIDs::fenvAmount);
+
+    // Row 6: LFO
+    setupSectionLabel (lfoTitle, "LFO");
+    setupSelector (lfoWave, "WAVE", ParamIDs::lfoWave, waves);
+    setupKnob (lfoRateKnob,  "RATE",  ParamIDs::lfoRate);
+    setupKnob (lfoDepthKnob, "DEPTH", ParamIDs::lfoDepth);
+
+    setSize (900, 880);
 }
 
 void NeonSynthAudioProcessorEditor::setupKnob (Knob& k, const juce::String& text, const char* paramID)
@@ -85,7 +103,7 @@ void NeonSynthAudioProcessorEditor::setupSectionLabel (juce::Label& label, const
 {
     label.setText (text, juce::dontSendNotification);
     label.setJustificationType (juce::Justification::centred);
-    label.setFont (juce::FontOptions (22.0f, juce::Font::bold));
+    label.setFont (juce::FontOptions (20.0f, juce::Font::bold));
     label.setColour (juce::Label::textColourId, neon);
     addAndMakeVisible (label);
 }
@@ -111,43 +129,27 @@ void NeonSynthAudioProcessorEditor::paint (juce::Graphics& g)
     g.setColour (neon);
     g.drawText ("NEONSYNTH", titleArea, juce::Justification::centred);
 
-    // Faint divider lines between the three rows
+    // Faint divider lines between the rows
     auto area = getLocalBounds().reduced (30).withTrimmedTop (70);
-    const int rowH = area.getHeight() / 4;
+    const int rowH = area.getHeight() / numRows;
     g.setColour (neon.withAlpha (0.15f));
-    for (int r = 1; r < 4; ++r)
+    for (int r = 1; r < numRows; ++r)
         g.drawHorizontalLine (area.getY() + rowH * r, 30.0f, (float) getWidth() - 30.0f);
 }
 
-void NeonSynthAudioProcessorEditor::layoutOscillatorRow (juce::Rectangle<int> row, juce::Label& title,
-                                                         Selector& wave, Knob& octave, Knob& fine, Knob& level)
+void NeonSynthAudioProcessorEditor::layoutRow (juce::Rectangle<int> row, juce::Label& title,
+                                               Selector* selector, std::initializer_list<Knob*> knobs)
 {
     const int colWidth = row.getWidth() / 7;
 
     title.setBounds (row.removeFromLeft (colWidth));
 
-    auto waveSlot = row.removeFromLeft (colWidth);
-    wave.label.setBounds (waveSlot.removeFromTop (24));
-    wave.box.setBounds (waveSlot.removeFromTop (60).withTrimmedTop (16).withHeight (28).reduced (8, 0));
-
-    Knob* knobs[] = { &octave, &fine, &level };
-    for (auto* k : knobs)
+    if (selector != nullptr)
     {
-        auto col = row.removeFromLeft (colWidth);
-        k->label.setBounds (col.removeFromTop (24));
-        k->slider.setBounds (col);
+        auto slot = row.removeFromLeft (colWidth);
+        selector->label.setBounds (slot.removeFromTop (24));
+        selector->box.setBounds (slot.removeFromTop (60).withTrimmedTop (10).withHeight (28).reduced (8, 0));
     }
-}
-
-void NeonSynthAudioProcessorEditor::layoutKnobRow (juce::Rectangle<int> row, juce::Label* title,
-                                                   std::initializer_list<Knob*> knobs)
-{
-    const int colWidth = row.getWidth() / 7;
-
-    if (title != nullptr)
-        title->setBounds (row.removeFromLeft (colWidth));
-    else
-        row.removeFromLeft (colWidth);
 
     for (auto* k : knobs)
     {
@@ -160,16 +162,19 @@ void NeonSynthAudioProcessorEditor::layoutKnobRow (juce::Rectangle<int> row, juc
 void NeonSynthAudioProcessorEditor::resized()
 {
     auto area = getLocalBounds().reduced (30).withTrimmedTop (70);
-    const int rowH = area.getHeight() / 4;
+    const int rowH = area.getHeight() / numRows;
 
-    layoutOscillatorRow (area.removeFromTop (rowH), oscATitle, oscAWave, oscAOctave, oscAFine, oscALevel);
-    layoutOscillatorRow (area.removeFromTop (rowH), oscBTitle, oscBWave, oscBOctave, oscBFine, oscBLevel);
+    layoutRow (area.removeFromTop (rowH), oscATitle, &oscAWave, { &oscAOctave, &oscAFine, &oscALevel });
+    layoutRow (area.removeFromTop (rowH), oscBTitle, &oscBWave, { &oscBOctave, &oscBFine, &oscBLevel });
 
-    // Row 3: unison, then the filter
-    layoutKnobRow (area.removeFromTop (rowH), &unisonTitle,
-                   { &unisonVoicesKnob, &unisonDetuneKnob, &unisonSpreadKnob, &cutoffKnob, &resonanceKnob });
+    layoutRow (area.removeFromTop (rowH), unisonTitle, nullptr,
+               { &unisonVoicesKnob, &unisonDetuneKnob, &unisonSpreadKnob, &cutoffKnob, &resonanceKnob });
 
-    // Row 4: amp envelope and master gain
-    layoutKnobRow (area.removeFromTop (rowH), &envTitle,
-                   { &attackKnob, &decayKnob, &sustainKnob, &releaseKnob, &gainKnob });
+    layoutRow (area.removeFromTop (rowH), ampTitle, nullptr,
+               { &attackKnob, &decayKnob, &sustainKnob, &releaseKnob, &gainKnob });
+
+    layoutRow (area.removeFromTop (rowH), filterEnvTitle, nullptr,
+               { &fenvAttackKnob, &fenvDecayKnob, &fenvSustainKnob, &fenvReleaseKnob, &fenvAmountKnob });
+
+    layoutRow (area.removeFromTop (rowH), lfoTitle, &lfoWave, { &lfoRateKnob, &lfoDepthKnob });
 }

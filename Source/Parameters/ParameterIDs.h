@@ -21,6 +21,16 @@ namespace ParamIDs
     inline constexpr const char* filterCutoff    = "filter_cutoff";
     inline constexpr const char* filterResonance = "filter_resonance";
 
+    inline constexpr const char* fenvAttack  = "fenv_attack";
+    inline constexpr const char* fenvDecay   = "fenv_decay";
+    inline constexpr const char* fenvSustain = "fenv_sustain";
+    inline constexpr const char* fenvRelease = "fenv_release";
+    inline constexpr const char* fenvAmount  = "fenv_amount";
+
+    inline constexpr const char* lfoWave  = "lfo_wave";
+    inline constexpr const char* lfoRate  = "lfo_rate";
+    inline constexpr const char* lfoDepth = "lfo_depth";
+
     inline constexpr const char* attack  = "amp_attack";
     inline constexpr const char* decay   = "amp_decay";
     inline constexpr const char* sustain = "amp_sustain";

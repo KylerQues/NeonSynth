@@ -52,6 +52,16 @@ private:
     std::atomic<float>* unisonDetuneParam = nullptr;
     std::atomic<float>* unisonSpreadParam = nullptr;
 
+    std::atomic<float>* fenvAttackParam  = nullptr;
+    std::atomic<float>* fenvDecayParam   = nullptr;
+    std::atomic<float>* fenvSustainParam = nullptr;
+    std::atomic<float>* fenvReleaseParam = nullptr;
+    std::atomic<float>* fenvAmountParam  = nullptr;
+
+    std::atomic<float>* lfoWaveParam  = nullptr;
+    std::atomic<float>* lfoRateParam  = nullptr;
+    std::atomic<float>* lfoDepthParam = nullptr;
+
     std::atomic<float>* cutoffParam    = nullptr;
     std::atomic<float>* resonanceParam = nullptr;
     std::atomic<float>* attackParam  = nullptr;

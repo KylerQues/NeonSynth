@@ -63,6 +63,43 @@ inline juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout
         ParameterID { ParamIDs::filterResonance, 1 }, "Resonance",
         NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.1f));
 
+    // Filter envelope: opens/closes the filter on every note. Amount is bipolar (negative = closes on attack).
+    layout.add (std::make_unique<AudioParameterFloat> (
+        ParameterID { ParamIDs::fenvAttack, 1 }, "Filter Env Attack",
+        NormalisableRange<float> (0.001f, 5.0f, 0.001f, 0.4f), 0.005f,
+        AudioParameterFloatAttributes().withLabel ("s")));
+
+    layout.add (std::make_unique<AudioParameterFloat> (
+        ParameterID { ParamIDs::fenvDecay, 1 }, "Filter Env Decay",
+        NormalisableRange<float> (0.001f, 5.0f, 0.001f, 0.4f), 0.3f,
+        AudioParameterFloatAttributes().withLabel ("s")));
+
+    layout.add (std::make_unique<AudioParameterFloat> (
+        ParameterID { ParamIDs::fenvSustain, 1 }, "Filter Env Sustain",
+        NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.3f));
+
+    layout.add (std::make_unique<AudioParameterFloat> (
+        ParameterID { ParamIDs::fenvRelease, 1 }, "Filter Env Release",
+        NormalisableRange<float> (0.001f, 8.0f, 0.001f, 0.4f), 0.3f,
+        AudioParameterFloatAttributes().withLabel ("s")));
+
+    layout.add (std::make_unique<AudioParameterFloat> (
+        ParameterID { ParamIDs::fenvAmount, 1 }, "Filter Env Amount",
+        NormalisableRange<float> (-1.0f, 1.0f, 0.001f), 0.0f));
+
+    // LFO: wobbles the filter cutoff. Depth 0 = off.
+    layout.add (std::make_unique<AudioParameterChoice> (
+        ParameterID { ParamIDs::lfoWave, 1 }, "LFO Wave", waveNames, 3));   // default Sine
+
+    layout.add (std::make_unique<AudioParameterFloat> (
+        ParameterID { ParamIDs::lfoRate, 1 }, "LFO Rate",
+        NormalisableRange<float> (0.05f, 20.0f, 0.01f, 0.4f), 2.0f,
+        AudioParameterFloatAttributes().withLabel ("Hz")));
+
+    layout.add (std::make_unique<AudioParameterFloat> (
+        ParameterID { ParamIDs::lfoDepth, 1 }, "LFO Depth",
+        NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.0f));
+
     // Time ranges use a skew (last number) so the small values get more knob travel.
     layout.add (std::make_unique<AudioParameterFloat> (
         ParameterID { ParamIDs::attack, 1 }, "Attack",

@@ -44,6 +44,16 @@ NeonSynthAudioProcessor::NeonSynthAudioProcessor()
     unisonDetuneParam = apvts.getRawParameterValue (ParamIDs::unisonDetune);
     unisonSpreadParam = apvts.getRawParameterValue (ParamIDs::unisonSpread);
 
+    fenvAttackParam  = apvts.getRawParameterValue (ParamIDs::fenvAttack);
+    fenvDecayParam   = apvts.getRawParameterValue (ParamIDs::fenvDecay);
+    fenvSustainParam = apvts.getRawParameterValue (ParamIDs::fenvSustain);
+    fenvReleaseParam = apvts.getRawParameterValue (ParamIDs::fenvRelease);
+    fenvAmountParam  = apvts.getRawParameterValue (ParamIDs::fenvAmount);
+
+    lfoWaveParam  = apvts.getRawParameterValue (ParamIDs::lfoWave);
+    lfoRateParam  = apvts.getRawParameterValue (ParamIDs::lfoRate);
+    lfoDepthParam = apvts.getRawParameterValue (ParamIDs::lfoDepth);
+
     cutoffParam    = apvts.getRawParameterValue (ParamIDs::filterCutoff);
     resonanceParam = apvts.getRawParameterValue (ParamIDs::filterResonance);
     attackParam  = apvts.getRawParameterValue (ParamIDs::attack);
@@ -101,6 +111,16 @@ void NeonSynthAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
     unison.detuneCents = unisonDetuneParam->load();
     unison.spread      = unisonSpreadParam->load();
 
+    const juce::ADSR::Parameters filterEnv { fenvAttackParam->load(),
+                                             fenvDecayParam->load(),
+                                             fenvSustainParam->load(),
+                                             fenvReleaseParam->load() };
+    const float filterEnvAmount = fenvAmountParam->load();
+
+    const int   lfoWave  = (int) lfoWaveParam->load();
+    const float lfoRate  = lfoRateParam->load();
+    const float lfoDepth = lfoDepthParam->load();
+
     // ...and push them into every voice
     for (int i = 0; i < synth.getNumVoices(); ++i)
     {
@@ -110,6 +130,8 @@ void NeonSynthAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
             voice->setUnisonParameters (unison);
             voice->setEnvelopeParameters (env);
             voice->setFilterParameters (cutoff, resonance);
+            voice->setFilterEnvelope (filterEnv, filterEnvAmount);
+            voice->setLfo (lfoWave, lfoRate, lfoDepth);
         }
     }
 
