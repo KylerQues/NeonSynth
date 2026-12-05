@@ -7,6 +7,9 @@ bool SynthVoice::canPlaySound (juce::SynthesiserSound* sound)
 
 void SynthVoice::prepare (double sampleRate)
 {
+    oscA.setSampleRate (sampleRate);
+    oscB.setSampleRate (sampleRate);
+
     adsr.setSampleRate (sampleRate);
     adsr.setParameters ({ 0.005f, 0.2f, 0.7f, 0.3f });
 
@@ -33,13 +36,41 @@ void SynthVoice::setFilterParameters (float cutoffHz, float resonance01)
     filter.setResonance (0.707f * std::pow (20.0f, resonance01));
 }
 
+void SynthVoice::setOscillatorParameters (const OscSettings& a, const OscSettings& b)
+{
+    settingsA = a;
+    settingsB = b;
+
+    oscA.setWaveform (a.waveform);
+    oscB.setWaveform (b.waveform);
+
+    updateFrequencies();   // so octave/fine changes are heard on held notes too
+}
+
+void SynthVoice::updateFrequencies()
+{
+    if (noteHz <= 0.0)
+        return;
+
+    // Octave shifts double/halve the pitch; 100 cents = one semitone, 1200 cents = one octave
+    auto shifted = [this] (const OscSettings& s)
+    {
+        return noteHz * std::pow (2.0, (double) s.octave + (double) s.fineCents / 1200.0);
+    };
+
+    oscA.setFrequency (shifted (settingsA));
+    oscB.setFrequency (shifted (settingsB));
+}
+
 void SynthVoice::startNote (int midiNoteNumber, float velocity,
                             juce::SynthesiserSound*, int)
 {
-    const double frequency = juce::MidiMessage::getMidiNoteInHertz (midiNoteNumber);
-    phaseDelta = frequency / getSampleRate();
-    phase = 0.0;
+    noteHz = juce::MidiMessage::getMidiNoteInHertz (midiNoteNumber);
     level = velocity;
+
+    updateFrequencies();
+    oscA.reset();
+    oscB.reset();
 
     // Start the filter fresh at the current cutoff (no leftover ringing or glide)
     cutoffSmoothed.setCurrentAndTargetValue (cutoffSmoothed.getTargetValue());
@@ -70,6 +101,11 @@ void SynthVoice::renderNextBlock (juce::AudioBuffer<float>& outputBuffer,
 
     const int numChannels = outputBuffer.getNumChannels();
 
+    // If both oscillators are at full level, scale down so the mix doesn't get louder
+    const float levelA = settingsA.level;
+    const float levelB = settingsB.level;
+    const float mixScale = 1.0f / juce::jmax (1.0f, levelA + levelB);
+
     for (int i = 0; i < numSamples; ++i)
     {
         if (cutoffSmoothed.isSmoothing())
@@ -77,17 +113,12 @@ void SynthVoice::renderNextBlock (juce::AudioBuffer<float>& outputBuffer,
 
         const float env = adsr.getNextSample();
 
-        // Naive saw: ramps -1 to +1 each cycle. (Aliasing fixed in a later step.)
-        const float saw = (float) (2.0 * phase - 1.0);
-        const float filtered = filter.processSample (0, saw);
+        const float mixed = (oscA.getNextSample() * levelA + oscB.getNextSample() * levelB) * mixScale;
+        const float filtered = filter.processSample (0, mixed);
         const float sample = filtered * level * env * 0.25f;   // 0.25 leaves headroom for chords
 
         for (int ch = 0; ch < numChannels; ++ch)
             outputBuffer.addSample (ch, startSample + i, sample);
-
-        phase += phaseDelta;
-        if (phase >= 1.0)
-            phase -= 1.0;
 
         if (! adsr.isActive())
         {

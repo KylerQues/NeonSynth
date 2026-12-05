@@ -1,6 +1,15 @@
 #pragma once
 #include <juce_audio_processors/juce_audio_processors.h>
 
+// Cached pointers to one oscillator's parameter values (safe to read on the audio thread)
+struct OscParamPointers
+{
+    std::atomic<float>* wave   = nullptr;
+    std::atomic<float>* octave = nullptr;
+    std::atomic<float>* fine   = nullptr;
+    std::atomic<float>* level  = nullptr;
+};
+
 class NeonSynthAudioProcessor : public juce::AudioProcessor
 {
 public:
@@ -37,7 +46,8 @@ private:
     static constexpr int numVoices = 8;
     juce::Synthesiser synth;
 
-    // Cached pointers to parameter values, safe to read on the audio thread
+    OscParamPointers osc1Params, osc2Params;
+
     std::atomic<float>* cutoffParam    = nullptr;
     std::atomic<float>* resonanceParam = nullptr;
     std::atomic<float>* attackParam  = nullptr;

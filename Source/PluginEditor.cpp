@@ -9,6 +9,20 @@ namespace
 NeonSynthAudioProcessorEditor::NeonSynthAudioProcessorEditor (NeonSynthAudioProcessor& p)
     : AudioProcessorEditor (&p), audioProcessor (p)
 {
+    const juce::StringArray waves { "Saw", "Square", "Triangle", "Sine" };
+
+    setupSectionLabel (oscATitle, "OSC A");
+    setupSelector (oscAWave, "WAVE", ParamIDs::osc1Wave, waves);
+    setupKnob (oscAOctave, "OCTAVE", ParamIDs::osc1Octave);
+    setupKnob (oscAFine,   "FINE",   ParamIDs::osc1Fine);
+    setupKnob (oscALevel,  "LEVEL",  ParamIDs::osc1Level);
+
+    setupSectionLabel (oscBTitle, "OSC B");
+    setupSelector (oscBWave, "WAVE", ParamIDs::osc2Wave, waves);
+    setupKnob (oscBOctave, "OCTAVE", ParamIDs::osc2Octave);
+    setupKnob (oscBFine,   "FINE",   ParamIDs::osc2Fine);
+    setupKnob (oscBLevel,  "LEVEL",  ParamIDs::osc2Level);
+
     setupKnob (cutoffKnob,    "CUTOFF", ParamIDs::filterCutoff);
     setupKnob (resonanceKnob, "RESO",   ParamIDs::filterResonance);
     setupKnob (attackKnob,  "ATTACK",  ParamIDs::attack);
@@ -17,7 +31,7 @@ NeonSynthAudioProcessorEditor::NeonSynthAudioProcessorEditor (NeonSynthAudioProc
     setupKnob (releaseKnob, "RELEASE", ParamIDs::release);
     setupKnob (gainKnob,    "GAIN",    ParamIDs::gain);
 
-    setSize (800, 500);
+    setSize (900, 640);
 }
 
 void NeonSynthAudioProcessorEditor::setupKnob (Knob& k, const juce::String& text, const char* paramID)
@@ -40,6 +54,36 @@ void NeonSynthAudioProcessorEditor::setupKnob (Knob& k, const juce::String& text
         audioProcessor.apvts, paramID, k.slider);
 }
 
+void NeonSynthAudioProcessorEditor::setupSelector (Selector& s, const juce::String& text,
+                                                   const char* paramID, const juce::StringArray& items)
+{
+    // Items must be added BEFORE creating the attachment
+    s.box.addItemList (items, 1);
+    s.box.setColour (juce::ComboBox::backgroundColourId, juce::Colour (0xff0b1020));
+    s.box.setColour (juce::ComboBox::textColourId, juce::Colours::white);
+    s.box.setColour (juce::ComboBox::outlineColourId, neon);
+    s.box.setColour (juce::ComboBox::arrowColourId, neon);
+
+    s.label.setText (text, juce::dontSendNotification);
+    s.label.setJustificationType (juce::Justification::centred);
+    s.label.setColour (juce::Label::textColourId, neon);
+
+    addAndMakeVisible (s.box);
+    addAndMakeVisible (s.label);
+
+    s.attachment = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (
+        audioProcessor.apvts, paramID, s.box);
+}
+
+void NeonSynthAudioProcessorEditor::setupSectionLabel (juce::Label& label, const juce::String& text)
+{
+    label.setText (text, juce::dontSendNotification);
+    label.setJustificationType (juce::Justification::centred);
+    label.setFont (juce::FontOptions (22.0f, juce::Font::bold));
+    label.setColour (juce::Label::textColourId, neon);
+    addAndMakeVisible (label);
+}
+
 void NeonSynthAudioProcessorEditor::paint (juce::Graphics& g)
 {
     auto bounds = getLocalBounds().toFloat();
@@ -51,8 +95,8 @@ void NeonSynthAudioProcessorEditor::paint (juce::Graphics& g)
     g.fillAll();
 
     // Neon title with a fake glow (draw it a few times, fading out)
-    auto titleArea = getLocalBounds().removeFromTop (120);
-    g.setFont (juce::FontOptions (44.0f, juce::Font::bold));
+    auto titleArea = getLocalBounds().removeFromTop (70);
+    g.setFont (juce::FontOptions (40.0f, juce::Font::bold));
     for (int i = 6; i >= 1; --i)
     {
         g.setColour (neon.withAlpha (0.04f * (7 - i)));
@@ -60,13 +104,45 @@ void NeonSynthAudioProcessorEditor::paint (juce::Graphics& g)
     }
     g.setColour (neon);
     g.drawText ("NEONSYNTH", titleArea, juce::Justification::centred);
+
+    // Faint divider lines between the three rows
+    auto area = getLocalBounds().reduced (30).withTrimmedTop (70);
+    const int rowH = area.getHeight() / 3;
+    g.setColour (neon.withAlpha (0.15f));
+    g.drawHorizontalLine (area.getY() + rowH, 30.0f, (float) getWidth() - 30.0f);
+    g.drawHorizontalLine (area.getY() + rowH * 2, 30.0f, (float) getWidth() - 30.0f);
+}
+
+void NeonSynthAudioProcessorEditor::layoutOscillatorRow (juce::Rectangle<int> row, juce::Label& title,
+                                                         Selector& wave, Knob& octave, Knob& fine, Knob& level)
+{
+    const int colWidth = row.getWidth() / 7;
+
+    title.setBounds (row.removeFromLeft (colWidth));
+
+    auto waveSlot = row.removeFromLeft (colWidth);
+    wave.label.setBounds (waveSlot.removeFromTop (24));
+    wave.box.setBounds (waveSlot.removeFromTop (60).withTrimmedTop (16).withHeight (28).reduced (8, 0));
+
+    Knob* knobs[] = { &octave, &fine, &level };
+    for (auto* k : knobs)
+    {
+        auto col = row.removeFromLeft (colWidth);
+        k->label.setBounds (col.removeFromTop (24));
+        k->slider.setBounds (col);
+    }
 }
 
 void NeonSynthAudioProcessorEditor::resized()
 {
-    auto area = getLocalBounds().withTrimmedTop (140).reduced (30);
-    const int colWidth = area.getWidth() / 7;
+    auto area = getLocalBounds().reduced (30).withTrimmedTop (70);
+    const int rowH = area.getHeight() / 3;
 
+    layoutOscillatorRow (area.removeFromTop (rowH), oscATitle, oscAWave, oscAOctave, oscAFine, oscALevel);
+    layoutOscillatorRow (area.removeFromTop (rowH), oscBTitle, oscBWave, oscBOctave, oscBFine, oscBLevel);
+
+    // Bottom row: filter, envelope, gain
+    const int colWidth = area.getWidth() / 7;
     Knob* knobs[] = { &cutoffKnob, &resonanceKnob, &attackKnob, &decayKnob, &sustainKnob, &releaseKnob, &gainKnob };
 
     for (auto* k : knobs)

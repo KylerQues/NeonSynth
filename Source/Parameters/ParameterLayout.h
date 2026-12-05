@@ -5,12 +5,40 @@
 // Defines every parameter: ID, display name, range and default.
 inline juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout()
 {
+    using juce::AudioParameterChoice;
     using juce::AudioParameterFloat;
     using juce::AudioParameterFloatAttributes;
+    using juce::AudioParameterInt;
     using juce::NormalisableRange;
     using juce::ParameterID;
 
     juce::AudioProcessorValueTreeState::ParameterLayout layout;
+
+    const juce::StringArray waveNames { "Saw", "Square", "Triangle", "Sine" };
+
+    // Both oscillators have the same four controls
+    auto addOscillator = [&] (const char* waveID, const char* octaveID, const char* fineID,
+                              const char* levelID, const juce::String& name, float defaultLevel)
+    {
+        layout.add (std::make_unique<AudioParameterChoice> (
+            ParameterID { waveID, 1 }, name + " Wave", waveNames, 0));
+
+        layout.add (std::make_unique<AudioParameterInt> (
+            ParameterID { octaveID, 1 }, name + " Octave", -2, 2, 0));
+
+        layout.add (std::make_unique<AudioParameterFloat> (
+            ParameterID { fineID, 1 }, name + " Fine",
+            NormalisableRange<float> (-100.0f, 100.0f, 0.1f), 0.0f,
+            AudioParameterFloatAttributes().withLabel ("ct")));
+
+        layout.add (std::make_unique<AudioParameterFloat> (
+            ParameterID { levelID, 1 }, name + " Level",
+            NormalisableRange<float> (0.0f, 1.0f, 0.001f), defaultLevel));
+    };
+
+    // OSC A defaults to full level; OSC B starts silent so the sound matches Step 4
+    addOscillator (ParamIDs::osc1Wave, ParamIDs::osc1Octave, ParamIDs::osc1Fine, ParamIDs::osc1Level, "OSC A", 1.0f);
+    addOscillator (ParamIDs::osc2Wave, ParamIDs::osc2Octave, ParamIDs::osc2Fine, ParamIDs::osc2Level, "OSC B", 0.0f);
 
     // Filter: cutoff is skewed so the low end (where most musical sweeps happen) gets more room
     layout.add (std::make_unique<AudioParameterFloat> (

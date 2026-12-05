@@ -5,11 +5,41 @@
 #include "Parameters/ParameterIDs.h"
 #include "Parameters/ParameterLayout.h"
 
+namespace
+{
+    OscParamPointers getOscPointers (juce::AudioProcessorValueTreeState& apvts,
+                                     const char* wave, const char* octave,
+                                     const char* fine, const char* level)
+    {
+        OscParamPointers p;
+        p.wave   = apvts.getRawParameterValue (wave);
+        p.octave = apvts.getRawParameterValue (octave);
+        p.fine   = apvts.getRawParameterValue (fine);
+        p.level  = apvts.getRawParameterValue (level);
+        return p;
+    }
+
+    OscSettings readOsc (const OscParamPointers& p)
+    {
+        OscSettings s;
+        s.waveform  = (int) p.wave->load();     // choice parameters read back as an index
+        s.octave    = (int) p.octave->load();
+        s.fineCents = p.fine->load();
+        s.level     = p.level->load();
+        return s;
+    }
+}
+
 NeonSynthAudioProcessor::NeonSynthAudioProcessor()
     : AudioProcessor (BusesProperties()
                           .withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
       apvts (*this, nullptr, "PARAMS", createParameterLayout())
 {
+    osc1Params = getOscPointers (apvts, ParamIDs::osc1Wave, ParamIDs::osc1Octave,
+                                 ParamIDs::osc1Fine, ParamIDs::osc1Level);
+    osc2Params = getOscPointers (apvts, ParamIDs::osc2Wave, ParamIDs::osc2Octave,
+                                 ParamIDs::osc2Fine, ParamIDs::osc2Level);
+
     cutoffParam    = apvts.getRawParameterValue (ParamIDs::filterCutoff);
     resonanceParam = apvts.getRawParameterValue (ParamIDs::filterResonance);
     attackParam  = apvts.getRawParameterValue (ParamIDs::attack);
@@ -50,7 +80,7 @@ void NeonSynthAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
 {
     juce::ScopedNoDenormals noDenormals;
 
-    // Push the current knob values into every voice's envelope
+    // Read the current knob values once per block
     const juce::ADSR::Parameters env { attackParam->load(),
                                        decayParam->load(),
                                        sustainParam->load(),
@@ -59,10 +89,15 @@ void NeonSynthAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
     const float cutoff    = cutoffParam->load();
     const float resonance = resonanceParam->load();
 
+    const OscSettings oscA = readOsc (osc1Params);
+    const OscSettings oscB = readOsc (osc2Params);
+
+    // ...and push them into every voice
     for (int i = 0; i < synth.getNumVoices(); ++i)
     {
         if (auto* voice = dynamic_cast<SynthVoice*> (synth.getVoice (i)))
         {
+            voice->setOscillatorParameters (oscA, oscB);
             voice->setEnvelopeParameters (env);
             voice->setFilterParameters (cutoff, resonance);
         }
