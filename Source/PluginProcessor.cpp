@@ -142,6 +142,35 @@ void NeonSynthAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
     const float newGain = gainParam->load();
     buffer.applyGainRamp (0, buffer.getNumSamples(), lastGain, newGain);
     lastGain = newGain;
+
+    // Copy the finished audio into a ring buffer so the UI can draw it
+    const int numSamples = buffer.getNumSamples();
+    const float* l = buffer.getReadPointer (0);
+    const float* r = buffer.getNumChannels() > 1 ? buffer.getReadPointer (1) : l;
+
+    int pos = scopeWritePos.load (std::memory_order_relaxed);
+    for (int i = 0; i < numSamples; ++i)
+    {
+        scopeL[(size_t) pos] = l[i];
+        scopeR[(size_t) pos] = r[i];
+        pos = (pos + 1) & (scopeSize - 1);
+    }
+    scopeWritePos.store (pos, std::memory_order_release);
+
+    outputLevel.store (juce::jmax (buffer.getMagnitude (0, numSamples), outputLevel.load() * 0.9f));
+}
+
+void NeonSynthAudioProcessor::getScopeData (float* left, float* right, int numSamples) const
+{
+    numSamples = juce::jmin (numSamples, scopeSize);
+    const int end = scopeWritePos.load (std::memory_order_acquire);
+
+    for (int i = 0; i < numSamples; ++i)
+    {
+        const int idx = (end - numSamples + i + scopeSize) & (scopeSize - 1);
+        left[i]  = scopeL[(size_t) idx];
+        right[i] = scopeR[(size_t) idx];
+    }
 }
 
 juce::AudioProcessorEditor* NeonSynthAudioProcessor::createEditor()

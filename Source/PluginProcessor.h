@@ -1,5 +1,7 @@
 #pragma once
 #include <juce_audio_processors/juce_audio_processors.h>
+#include <array>
+#include <atomic>
 
 // Cached pointers to one oscillator's parameter values (safe to read on the audio thread)
 struct OscParamPointers
@@ -39,6 +41,11 @@ public:
     void getStateInformation (juce::MemoryBlock& destData) override;
     void setStateInformation (const void* data, int sizeInBytes) override;
 
+    // Latest output audio, for the oscilloscope / spectrum / stereo displays (UI thread reads this)
+    static constexpr int scopeSize = 2048;   // must be a power of two
+    void getScopeData (float* left, float* right, int numSamples) const;
+    float getOutputLevel() const { return outputLevel.load(); }
+
     // All knobs live here. The editor and (later) the AI both talk to this.
     juce::AudioProcessorValueTreeState apvts;
 
@@ -71,6 +78,10 @@ private:
     std::atomic<float>* gainParam    = nullptr;
 
     float lastGain = 0.7f;
+
+    std::array<float, scopeSize> scopeL {}, scopeR {};
+    std::atomic<int> scopeWritePos { 0 };
+    std::atomic<float> outputLevel { 0.0f };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (NeonSynthAudioProcessor)
 };
